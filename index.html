@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ناريمان</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,700;1,700&family=Aref+Ruqaa:wght@700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #230610 0%, #100207 60%, #050002 100%);
+      font-family: 'Amiri', serif;
+      color: #fff;
+    }
+
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* ================= شاشة القفل ================= */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 40%, rgba(45, 8, 20, 0.92), rgba(7, 1, 3, 0.98));
+      backdrop-filter: blur(18px);
+      transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.8s;
+    }
+
+    #lock-screen.unlocked {
+      opacity: 0;
+      transform: scale(1.08);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .vault-card {
+      width: min(92vw, 370px);
+      padding: 40px 28px 36px;
+      border-radius: 30px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015));
+      border: 1px solid rgba(255, 205, 130, 0.25);
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.85),
+        inset 0 1px 1px rgba(255, 255, 255, 0.16),
+        0 0 50px rgba(215, 25, 70, 0.18);
+      text-align: center;
+      position: relative;
+    }
+
+    .vault-card.shake {
+      animation: vaultShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    @keyframes vaultShake {
+      10%, 90% { transform: translateX(-4px); }
+      20%, 80% { transform: translateX(7px); }
+      30%, 50%, 70% { transform: translateX(-9px); }
+      40%, 60% { transform: translateX(9px); }
+    }
+
+    .lock-emblem {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 28px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at 35% 30%, #ff4d79, #99082c);
+      box-shadow: 0 0 28px rgba(255, 50, 100, 0.48), inset 0 2px 5px rgba(255,255,255,0.4);
+    }
+
+    .lock-emblem svg {
+      width: 30px;
+      height: 30px;
+      fill: #fff7ea;
+    }
+
+    .pass-form {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .pass-input {
+      width: 100%;
+      height: 54px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(255, 210, 145, 0.28);
+      background: rgba(0, 0, 0, 0.48);
+      color: #fff8ee;
+      font-size: 1.35rem;
+      letter-spacing: 3px;
+      text-align: center;
+      direction: ltr;
+      outline: none;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .pass-input:focus {
+      border-color: #f4c878;
+      box-shadow: 0 0 18px rgba(244, 200, 120, 0.35);
+    }
+
+    .pass-input.error {
+      border-color: #ff3b3b;
+      box-shadow: 0 0 18px rgba(255, 59, 59, 0.4);
+    }
+
+    .unlock-btn {
+      width: 100%;
+      height: 52px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 225, 165, 0.45);
+      background: linear-gradient(135deg, #c91244, #7c0626);
+      color: #fff8ea;
+      font-family: 'Amiri', serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(180, 15, 60, 0.4);
+      transition: transform 0.15s ease, filter 0.2s ease;
+    }
+
+    .unlock-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    .unlock-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* ================= مرحلة الفتيلة والولاعة ================= */
+    #fuse-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.8s ease, visibility 0.8s;
+      cursor: none;
+    }
+
+    #fuse-stage.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    #fuse-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    #lighter {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 68px;
+      height: 135px;
+      transform: translate(-50%, -25%) rotate(-24deg);
+      pointer-events: none;
+      z-index: 30;
+      filter: drop-shadow(0 15px 25px rgba(0, 0, 0, 0.75));
+      transition: opacity 0.4s ease;
+    }
+
+    .flame-group {
+      transform-origin: 34px 44px;
+      animation: flameFlicker 0.16s infinite alternate ease-in-out;
+    }
+
+    @keyframes flameFlicker {
+      0% { transform: scale(0.95, 1.03) rotate(-2deg); }
+      50% { transform: scale(1.04, 0.96) rotate(2deg); }
+      100% { transform: scale(0.98, 1.05) rotate(-1deg); }
+    }
+
+    /* ================= مشهد البوكيه والقلب ================= */
+    #bouquet-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transform: scale(0.55);
+      transition: opacity 1.1s ease, transform 1.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 1.1s;
+    }
+
+    #bouquet-stage.revealed {
+      opacity: 1;
+      visibility: visible;
+      transform: scale(1);
+    }
+
+    .ambient-glow {
+      position: absolute;
+      width: min(94vw, 660px);
+      height: min(94vw, 660px);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 45, 95, 0.26) 0%, rgba(212, 162, 76, 0.1) 45%, transparent 72%);
+      filter: blur(22px);
+      animation: pulseHalo 4s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes pulseHalo {
+      0%, 100% { transform: scale(0.95); opacity: 0.75; }
+      50% { transform: scale(1.07); opacity: 1; }
+    }
+
+    .bouquet-wrapper {
+      position: relative;
+      width: min(95vw, 560px);
+      height: min(90vh, 650px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: floatBouquet 5.5s ease-in-out infinite;
+    }
+
+    @keyframes floatBouquet {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+
+    #bouquet-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      filter: drop-shadow(0 28px 48px rgba(0, 0, 0, 0.82));
+    }
+
+    .rose-item {
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scale(0) rotate(-25deg);
+      opacity: 0;
+    }
+
+    #bouquet-stage.revealed .rose-item {
+      animation: bloomRose 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      animation-delay: var(--d, 0.1s);
+    }
+
+    @keyframes bloomRose {
+      0% { transform: scale(0) rotate(-28deg); opacity: 0; }
+      70% { transform: scale(1.08) rotate(3deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .leaf-item {
+      transform-box: fill-box;
+      transform-origin: bottom center;
+      transform: scale(0);
+      opacity: 0;
+    }
+
+    #bouquet-stage.revealed .leaf-item {
+      animation: growLeaf 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation-delay: var(--d, 0.05s);
+    }
+
+    @keyframes growLeaf {
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .center-heart-group {
+      transform-box: fill-box;
+      transform-origin: center;
+      cursor: pointer;
+    }
+
+    #bouquet-stage.revealed .center-heart-group {
+      animation: heartEntrance 1.15s cubic-bezier(0.34, 1.56, 0.64, 1) 0.25s both,
+                 heartBeat 2s ease-in-out 1.4s infinite;
+    }
+
+    @keyframes heartEntrance {
+      0% { transform: scale(0); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes heartBeat {
+      0%, 100% { transform: scale(1); }
+      14% { transform: scale(1.065); }
+      28% { transform: scale(1); }
+      42% { transform: scale(1.045); }
+      70% { transform: scale(1); }
+    }
+
+    .nariman-bottom-label {
+      font-family: 'Aref Ruqaa', 'Amiri', serif;
+      font-size: 46px;
+      font-weight: 700;
+      fill: url(#goldTextGrad);
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 14px rgba(255, 200, 100, 0.55));
+      letter-spacing: 0.5px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =========================================================
+       ضع اسم ملف الأغنية أو مساره بالضبط داخل src=""
+       مثال: src="song.mp3" أو مسار الملف على جهازك/موقعك
+       ========================================================= -->
+  <audio id="bg-music" src="7704741185990183681.mp3" preload="auto" loop></audio>
+
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- ================= شاشة القفل ================= -->
+  <section id="lock-screen" aria-label="شاشة القفل">
+    <div class="vault-card" id="vault-card">
+      <div class="lock-emblem">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+      </div>
+
+      <form class="pass-form" id="pass-form" autocomplete="off">
+        <input
+          type="text"
+          id="pass-input"
+          class="pass-input"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+          autofocus
+        />
+        <button type="submit" class="unlock-btn">دخول</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= مرحلة الفتيلة والولاعة ================= -->
+  <section id="fuse-stage">
+    <svg id="fuse-svg" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <radialGradient id="bombHeartGrad" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stop-color="#ff6b94"/>
+          <stop offset="50%" stop-color="#d81147"/>
+          <stop offset="100%" stop-color="#61021b"/>
+        </radialGradient>
+        <linearGradient id="ropeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#e3b673"/>
+          <stop offset="50%" stop-color="#b8833e"/>
+          <stop offset="100%" stop-color="#7c521e"/>
+        </linearGradient>
+        <filter id="fuseGlow" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="8" result="blur"/>
+          <feMerge>
+            <feMergeNode in="blur"/>
+            <feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+      </defs>
+
+      <!-- قلب الفتيلة المركزي -->
+      <g id="fuse-core" transform="translate(500, 290)" filter="url(#fuseGlow)">
+        <path d="M 0,-36 C -22,-66 -68,-54 -68,-14 C -68,24 -24,48 0,72 C 24,48 68,24 68,-14 C 68,-54 22,-66 0,-36 Z"
+              fill="url(#bombHeartGrad)" stroke="#ffd388" stroke-width="2.5"/>
+        <rect x="-12" y="-50" width="24" height="12" rx="4" fill="#d4a24c" stroke="#fff0c8" stroke-width="1"/>
+      </g>
+
+      <!-- مسار الفتيلة -->
+      <path id="fuse-track-bg"
+            d="M 500,240 C 500,180 580,175 615,230 C 655,295 570,385 645,440 C 710,488 795,435 835,380"
+            fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10" stroke-linecap="round"/>
+
+      <path id="fuse-rope"
+            d="M 500,240 C 500,180 580,175 615,230 C 655,295 570,385 645,440 C 710,488 795,435 835,380"
+            fill="none" stroke="url(#ropeGrad)" stroke-width="6.5" stroke-linecap="round"
+            stroke-dasharray="6 4"/>
+
+      <!-- طرف الفتيلة المتوهج -->
+      <circle id="fuse-tip" cx="835" cy="380" r="8" fill="#ffcf70" filter="url(#fuseGlow)"/>
+    </svg>
+
+    <!-- الولاعة التي تتحرك مع الماوس -->
+    <div id="lighter">
+      <svg viewBox="0 0 68 135" width="68" height="135">
+        <defs>
+          <linearGradient id="goldBody" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#9e7229"/>
+            <stop offset="30%" stop-color="#f7da94"/>
+            <stop offset="65%" stop-color="#c9963e"/>
+            <stop offset="100%" stop-color="#755016"/>
+          </linearGradient>
+          <radialGradient id="outerFlame" cx="50%" cy="70%" r="60%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="35%" stop-color="#ffe169"/>
+            <stop offset="75%" stop-color="#ff6a00"/>
+            <stop offset="100%" stop-color="rgba(255,30,0,0)"/>
+          </radialGradient>
+        </defs>
+        <g class="flame-group">
+          <path d="M 34,4 C 45,20 48,34 34,46 C 20,34 23,20 34,4 Z" fill="url(#outerFlame)"/>
+          <path d="M 34,18 C 39,26 40,35 34,43 C 28,35 29,26 34,18 Z" fill="#fffbe6"/>
+        </g>
+        <rect x="24" y="45" width="20" height="14" rx="3" fill="#d9d9d9" stroke="#777" stroke-width="1"/>
+        <circle cx="30" cy="52" r="1.8" fill="#444"/>
+        <circle cx="38" cy="52" r="1.8" fill="#444"/>
+        <path d="M 14,58 L 4,34 L 18,30 L 23,58 Z" fill="url(#goldBody)" stroke="#5c3d0c" stroke-width="1"/>
+        <rect x="14" y="58" width="40" height="68" rx="7" fill="url(#goldBody)" stroke="#5c3d0c" stroke-width="1.2"/>
+        <rect x="19" y="65" width="30" height="54" rx="4" fill="none" stroke="rgba(255,248,220,0.45)" stroke-width="1"/>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ================= مشهد البوكيه وقلب ناريمان ================= -->
+  <main id="bouquet-stage">
+    <div class="ambient-glow"></div>
+
+    <div class="bouquet-wrapper">
+      <svg id="bouquet-svg" viewBox="0 0 600 690" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="wrapBack" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#3c0b1b"/>
+            <stop offset="55%" stop-color="#21050e"/>
+            <stop offset="100%" stop-color="#110207"/>
+          </linearGradient>
+
+          <linearGradient id="wrapFrontLeft" x1="0%" y1="0%" x2="100%" y2="85%">
+            <stop offset="0%" stop-color="#68122d"/>
+            <stop offset="45%" stop-color="#3b0818"/>
+            <stop offset="100%" stop-color="#1c030b"/>
+          </linearGradient>
+
+          <linearGradient id="wrapFrontRight" x1="100%" y1="0%" x2="0%" y2="85%">
+            <stop offset="0%" stop-color="#580e25"/>
+            <stop offset="50%" stop-color="#2e0612"/>
+            <stop offset="100%" stop-color="#160208"/>
+          </linearGradient>
+
+          <linearGradient id="goldTrim" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fff2cb"/>
+            <stop offset="35%" stop-color="#f2c46d"/>
+            <stop offset="70%" stop-color="#b68029"/>
+            <stop offset="100%" stop-color="#fae09e"/>
+          </linearGradient>
+
+          <linearGradient id="goldTextGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="45%" stop-color="#ffe39f"/>
+            <stop offset="100%" stop-color="#d49535"/>
+          </linearGradient>
+
+          <radialGradient id="crimsonRose" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#ff5e84"/>
+            <stop offset="42%" stop-color="#d41145"/>
+            <stop offset="82%" stop-color="#7a0422"/>
+            <stop offset="100%" stop-color="#3d0110"/>
+          </radialGradient>
+
+          <radialGradient id="blushRose" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#ffd9e3"/>
+            <stop offset="48%" stop-color="#f2799b"/>
+            <stop offset="85%" stop-color="#b52b55"/>
+            <stop offset="100%" stop-color="#690e2b"/>
+          </radialGradient>
+
+          <radialGradient id="rubyHeart" cx="35%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#ff759b"/>
+            <stop offset="35%" stop-color="#dc1449"/>
+            <stop offset="75%" stop-color="#850425"/>
+            <stop offset="100%" stop-color="#450112"/>
+          </radialGradient>
+
+          <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#2c6b4d"/>
+            <stop offset="60%" stop-color="#143d2a"/>
+            <stop offset="100%" stop-color="#092116"/>
+          </linearGradient>
+
+          <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="8" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+
+          <g id="rose-crimson">
+            <circle cx="0" cy="0" r="46" fill="url(#crimsonRose)"/>
+            <path d="M-38,-14 C-46,-36 -12,-48 4,-34 C22,-48 48,-32 38,-10 C48,12 32,42 8,36 C-14,46 -44,32 -38,8 C-48,-2 -42,-10 -38,-14 Z" fill="url(#crimsonRose)" stroke="#3d0110" stroke-width="1.2"/>
+            <path d="M-28,-8 C-32,-26 -6,-34 4,-22 C18,-34 34,-20 26,-4 C34,12 20,30 4,24 C-12,32 -32,20 -28,4 Z" fill="#c90e40" stroke="#ffb3c6" stroke-width="0.6" stroke-opacity="0.45"/>
+            <path d="M-18,-4 C-20,-18 -2,-22 4,-14 C14,-22 24,-12 18,0 C22,12 10,20 0,16 C-12,20 -22,10 -18,-4 Z" fill="#9c062e" stroke="#ffd1dc" stroke-width="0.6" stroke-opacity="0.5"/>
+            <path d="M-9,-2 C-10,-11 2,-13 5,-6 C11,-10 14,-2 8,5 C3,11 -8,8 -9,-2 Z" fill="#5e0119"/>
+            <path d="M-4,-1 C-2,-6 5,-5 5,0 C5,5 -3,5 -4,-1 Z" fill="#ff7597" opacity="0.75"/>
+          </g>
+
+          <g id="rose-blush">
+            <circle cx="0" cy="0" r="40" fill="url(#blushRose)"/>
+            <path d="M-33,-12 C-40,-31 -10,-42 3,-29 C19,-42 42,-28 33,-8 C42,10 28,36 7,31 C-12,40 -38,28 -33,7 C-42,-2 -36,-9 -33,-12 Z" fill="url(#blushRose)" stroke="#690e2b" stroke-width="1"/>
+            <path d="M-23,-6 C-26,-22 -5,-29 3,-19 C15,-29 29,-17 22,-3 C29,10 17,25 3,20 C-10,27 -27,17 -23,3 Z" fill="#e85d84" stroke="#fff0f5" stroke-width="0.7" stroke-opacity="0.6"/>
+            <path d="M-13,-3 C-14,-14 -1,-17 3,-10 C10,-16 18,-8 13,0 C16,9 7,15 0,12 C-9,15 -16,7 -13,-3 Z" fill="#ba2b55"/>
+            <circle cx="0" cy="0" r="5" fill="#ffe6ee" opacity="0.85"/>
+          </g>
+
+          <g id="leaf-shape">
+            <path d="M0,0 C-18,-18 -22,-48 0,-72 C22,-48 18,-18 0,0 Z" fill="url(#leafGrad)" stroke="#d4a24c" stroke-width="0.8" stroke-opacity="0.5"/>
+            <path d="M0,-4 L0,-66" stroke="#85bfa0" stroke-width="1" stroke-opacity="0.45"/>
+          </g>
+        </defs>
+
+        <!-- ورق التغليف الخلفي -->
+        <polygon points="300,32 105,235 300,635 495,235" fill="url(#wrapBack)" stroke="url(#goldTrim)" stroke-width="2.5"/>
+        <polygon points="300,52 128,238 300,612 472,238" fill="none" stroke="url(#goldTrim)" stroke-width="0.9" stroke-opacity="0.45"/>
+
+        <!-- أوراق الشجر -->
+        <g class="leaf-item" style="--d: 0.05s"><use href="#leaf-shape" transform="translate(175, 225) rotate(-52) scale(1.15)"/></g>
+        <g class="leaf-item" style="--d: 0.1s"><use href="#leaf-shape" transform="translate(425, 225) rotate(52) scale(1.15)"/></g>
+        <g class="leaf-item" style="--d: 0.12s"><use href="#leaf-shape" transform="translate(225, 165) rotate(-28) scale(1.2)"/></g>
+        <g class="leaf-item" style="--d: 0.14s"><use href="#leaf-shape" transform="translate(375, 165) rotate(28) scale(1.2)"/></g>
+        <g class="leaf-item" style="--d: 0.16s"><use href="#leaf-shape" transform="translate(300, 145) rotate(0) scale(1.25)"/></g>
+        <g class="leaf-item" style="--d: 0.18s"><use href="#leaf-shape" transform="translate(155, 310) rotate(-72) scale(1.05)"/></g>
+        <g class="leaf-item" style="--d: 0.2s"><use href="#leaf-shape" transform="translate(445, 310) rotate(72) scale(1.05)"/></g>
+
+        <!-- صف الورود الخلفي -->
+        <g class="rose-item" style="--d: 0.15s"><use href="#rose-crimson" transform="translate(300, 145) scale(1.05)"/></g>
+        <g class="rose-item" style="--d: 0.22s"><use href="#rose-blush" transform="translate(232, 168) scale(1.02)"/></g>
+        <g class="rose-item" style="--d: 0.25s"><use href="#rose-blush" transform="translate(368, 168) scale(1.02)"/></g>
+        <g class="rose-item" style="--d: 0.3s"><use href="#rose-crimson" transform="translate(172, 225) scale(1.05)"/></g>
+        <g class="rose-item" style="--d: 0.33s"><use href="#rose-crimson" transform="translate(428, 225) scale(1.05)"/></g>
+
+        <!-- صف الورود الأوسط -->
+        <g class="rose-item" style="--d: 0.38s"><use href="#rose-crimson" transform="translate(245, 222) scale(0.95)"/></g>
+        <g class="rose-item" style="--d: 0.4s"><use href="#rose-crimson" transform="translate(355, 222) scale(0.95)"/></g>
+        <g class="rose-item" style="--d: 0.44s"><use href="#rose-blush" transform="translate(160, 298) scale(0.98)"/></g>
+        <g class="rose-item" style="--d: 0.46s"><use href="#rose-blush" transform="translate(440, 298) scale(0.98)"/></g>
+        <g class="rose-item" style="--d: 0.5s"><use href="#rose-crimson" transform="translate(215, 352) scale(1.02)"/></g>
+        <g class="rose-item" style="--d: 0.52s"><use href="#rose-crimson" transform="translate(385, 352) scale(1.02)"/></g>
+        <g class="rose-item" style="--d: 0.56s"><use href="#rose-blush" transform="translate(300, 378) scale(1.05)"/></g>
+
+        <!-- القلب الياقوتي المركزي -->
+        <g class="center-heart-group" id="center-heart" transform="translate(300, 272)" filter="url(#softGlow)">
+          <path d="M 0,-60 C -36,-110 -114,-90 -114,-24 C -114,40 -40,80 0,120 C 40,80 114,40 114,-24 C 114,-90 36,-110 0,-60 Z"
+                fill="none" stroke="url(#goldTrim)" stroke-width="5.5" opacity="0.88"/>
+          <path d="M 0,-54 C -33,-100 -104,-82 -104,-22 C -104,36 -36,73 0,110 C 36,73 104,36 104,-22 C 104,-82 33,-100 0,-54 Z"
+                fill="url(#rubyHeart)" stroke="#ffd6e0" stroke-width="1.4"/>
+          <path d="M -68,-48 C -55,-74 -22,-74 -10,-52" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.4"/>
+        </g>
+
+        <!-- ورق التغليف الأمامي -->
+        <path d="M 105,235 L 300,425 L 300,635 Z" fill="url(#wrapFrontLeft)" stroke="url(#goldTrim)" stroke-width="2"/>
+        <path d="M 495,235 L 300,425 L 300,635 Z" fill="url(#wrapFrontRight)" stroke="url(#goldTrim)" stroke-width="2"/>
+        <path d="M 135,264 L 300,425 L 465,264" fill="none" stroke="url(#goldTrim)" stroke-width="2.5"/>
+
+        <!-- الشريط الذهبي والفيونكة -->
+        <g transform="translate(300, 445)">
+          <path d="M -8,8 L -62,88 L -38,84 L -24,102 L 0,16 Z" fill="#9c0b33" stroke="url(#goldTrim)" stroke-width="1.5"/>
+          <path d="M 8,8 L 62,88 L 38,84 L 24,102 L 0,16 Z" fill="#7d0728" stroke="url(#goldTrim)" stroke-width="1.5"/>
+          <path d="M -4,0 C -45,-34 -88,-12 -74,16 C -62,38 -20,22 -4,6 Z" fill="#b80d3d" stroke="url(#goldTrim)" stroke-width="1.8"/>
+          <path d="M 4,0 C 45,-34 88,-12 74,16 C 62,38 20,22 4,6 Z" fill="#9c0b33" stroke="url(#goldTrim)" stroke-width="1.8"/>
+          <rect x="-14" y="-12" width="28" height="24" rx="7" fill="url(#goldTrim)" stroke="#5c3b09" stroke-width="1.2"/>
+        </g>
+
+        <!-- اسم ناريمان في الجزء السفلي داخل البوكيه -->
+        <g transform="translate(300, 565)">
+          <rect x="-95" y="-34" width="190" height="54" rx="27"
+                fill="rgba(22, 3, 9, 0.88)" stroke="url(#goldTrim)" stroke-width="2"/>
+          <text x="0" y="5" text-anchor="middle" dominant-baseline="middle" class="nariman-bottom-label">ناريمان</text>
+        </g>
+      </svg>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      let isUnlocked = false;
+
+      const lockScreen = document.getElementById("lock-screen");
+      const vaultCard = document.getElementById("vault-card");
+      const passForm = document.getElementById("pass-form");
+      const passInput = document.getElementById("pass-input");
+      const bgMusic = document.getElementById("bg-music");
+
+      const fuseStage = document.getElementById("fuse-stage");
+      const fuseRope = document.getElementById("fuse-rope");
+      const fuseTip = document.getElementById("fuse-tip");
+      const lighter = document.getElementById("lighter");
+      const bouquetStage = document.getElementById("bouquet-stage");
+      const centerHeart = document.getElementById("center-heart");
+
+      function startSongImmediately() {
+        if (!bgMusic || !bgMusic.getAttribute("src")) return;
+        bgMusic.volume = 0.9;
+        const playPromise = bgMusic.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(() => {
+            const resume = () => {
+              bgMusic.play().catch(() => {});
+              window.removeEventListener("pointerdown", resume);
+            };
+            window.addEventListener("pointerdown", resume);
+          });
+        }
+      }
+
+      function unlockSuccess() {
+        if (isUnlocked) return;
+        isUnlocked = true;
+        startSongImmediately();
+        passInput.blur();
+        lockScreen.classList.add("unlocked");
+        setTimeout(() => {
+          fuseStage.classList.add("active");
+          initFuseScene();
+        }, 350);
+      }
+
+      function checkCode(rawVal) {
+        return rawVal.trim().toLowerCase() === "nmnm";
+      }
+
+      passInput.addEventListener("input", () => {
+        passInput.classList.remove("error");
+        if (checkCode(passInput.value)) {
+          unlockSuccess();
+        }
+      });
+
+      passForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (isUnlocked) return;
+
+        if (checkCode(passInput.value)) {
+          unlockSuccess();
+        } else {
+          passInput.classList.add("error");
+          vaultCard.classList.remove("shake");
+          void vaultCard.offsetWidth;
+          vaultCard.classList.add("shake");
+          setTimeout(() => {
+            passInput.value = "";
+            passInput.classList.remove("error");
+            passInput.focus();
+          }, 480);
+        }
+      });
+
+      const canvas = document.getElementById("fx-canvas");
+      const ctx = canvas.getContext("2d");
+      let width = canvas.width = window.innerWidth;
+      let height = canvas.height = window.innerHeight;
+
+      window.addEventListener("resize", () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+
+      const particles = [];
+      let bouquetRevealed = false;
+
+      function createSpark(x, y) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.5 + Math.random() * 5.5;
+        const colors = ["#fff7cc", "#ffd24c", "#ff7b00", "#ff3b00"];
+        return {
+          type: "spark",
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          size: 1.8 + Math.random() * 2.6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 1,
+          decay: 0.03 + Math.random() * 0.03
+        };
+      }
+
+      function createHeartOrPetal(x, y, burst = false) {
+        const isHeart = Math.random() > 0.35;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = burst ? (3 + Math.random() * 11) : (0.5 + Math.random() * 1.4);
+        const colors = ["#ff2a68", "#ff5c8a", "#d9043d", "#ff8fab", "#f4c878", "#ff1755"];
+        return {
+          type: isHeart ? "heart" : "petal",
+          x: x ?? Math.random() * width,
+          y: y ?? -30,
+          vx: burst ? Math.cos(angle) * speed : (Math.random() - 0.5) * 1.4,
+          vy: burst ? Math.sin(angle) * speed - 2 : 1.1 + Math.random() * 1.8,
+          size: burst ? (9 + Math.random() * 14) : (7 + Math.random() * 9),
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.08,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 1,
+          decay: burst ? (0.011 + Math.random() * 0.01) : 0.0025
+        };
+      }
+
+      function triggerMegaExplosion(cx, cy) {
+        for (let i = 0; i < 140; i++) {
+          particles.push(createHeartOrPetal(cx, cy, true));
+        }
+        for (let i = 0; i < 65; i++) {
+          particles.push(createSpark(cx, cy));
+        }
+      }
+
+      function drawHeartShape(c, size) {
+        c.beginPath();
+        const s = size * 0.55;
+        c.moveTo(0, s * 0.35);
+        c.bezierCurveTo(0, -s * 0.3, -s, -s * 0.3, -s, s * 0.35);
+        c.bezierCurveTo(-s, s * 0.9, 0, s * 1.35, 0, s * 1.65);
+        c.bezierCurveTo(0, s * 1.35, s, s * 0.9, s, s * 0.35);
+        c.bezierCurveTo(s, -s * 0.3, 0, -s * 0.3, 0, s * 0.35);
+        c.closePath();
+        c.fill();
+      }
+
+      function drawPetalShape(c, size) {
+        c.beginPath();
+        c.moveTo(0, -size);
+        c.bezierCurveTo(size * 0.85, -size * 0.4, size * 0.75, size * 0.65, 0, size);
+        c.bezierCurveTo(-size * 0.75, size * 0.65, -size * 0.85, -size * 0.4, 0, -size);
+        c.closePath();
+        c.fill();
+      }
+
+      function animateCanvas() {
+        ctx.clearRect(0, 0, width, height);
+
+        if (bouquetRevealed && Math.random() < 0.28) {
+          particles.push(createHeartOrPetal(Math.random() * width, -25, false));
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= p.decay;
+
+          if (p.type === "spark") {
+            p.vy += 0.12;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else {
+            p.rot += p.vRot;
+            if (p.decay > 0.005) {
+              p.vy += 0.08;
+              p.vx *= 0.985;
+            }
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+            ctx.fillStyle = p.color;
+            if (p.type === "heart") drawHeartShape(ctx, p.size);
+            else drawPetalShape(ctx, p.size);
+            ctx.restore();
+          }
+
+          if (p.life <= 0 || p.y > height + 60) {
+            particles.splice(i, 1);
+          }
+        }
+        requestAnimationFrame(animateCanvas);
+      }
+      animateCanvas();
+
+      let fuseIgnited = false;
+      let fuseLength = 0;
+      let burnProgress = 1;
+
+      function initFuseScene() {
+        fuseLength = fuseRope.getTotalLength();
+        fuseRope.style.strokeDasharray = `${fuseLength}`;
+        fuseRope.style.strokeDashoffset = "0";
+        updateTipPosition(1);
+      }
+
+      function updateTipPosition(progress) {
+        const pt = fuseRope.getPointAtLength(fuseLength * progress);
+        fuseTip.setAttribute("cx", pt.x);
+        fuseTip.setAttribute("cy", pt.y);
+        return pt;
+      }
+
+      function svgToScreen(svgEl, x, y) {
+        const pt = svgEl.createSVGPoint();
+        pt.x = x;
+        pt.y = y;
+        const ctm = svgEl.getScreenCTM();
+        return ctm ? pt.matrixTransform(ctm) : { x: width * 0.7, y: height * 0.5 };
+      }
+
+      function handlePointerMove(clientX, clientY) {
+        if (!isUnlocked || bouquetRevealed) return;
+
+        lighter.style.left = `${clientX}px`;
+        lighter.style.top = `${clientY}px`;
+
+        const flameX = clientX - 18;
+        const flameY = clientY - 30;
+
+        if (Math.random() < 0.45) {
+          particles.push(createSpark(flameX, flameY));
+        }
+
+        if (!fuseIgnited && fuseLength > 0) {
+          const tipSvg = fuseRope.getPointAtLength(fuseLength);
+          const tipScreen = svgToScreen(document.getElementById("fuse-svg"), tipSvg.x, tipSvg.y);
+          const dist = Math.hypot(flameX - tipScreen.x, flameY - tipScreen.y);
+
+          if (dist < 62) {
+            igniteFuse();
+          }
+        }
+      }
+
+      window.addEventListener("pointermove", (e) => handlePointerMove(e.clientX, e.clientY));
+      window.addEventListener("touchmove", (e) => {
+        if (e.touches[0]) handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      function igniteFuse() {
+        if (fuseIgnited) return;
+        fuseIgnited = true;
+
+        function burnStep() {
+          burnProgress -= 0.014;
+          if (burnProgress <= 0) {
+            burnProgress = 0;
+            explodeIntoBouquet();
+            return;
+          }
+
+          fuseRope.style.strokeDashoffset = `${fuseLength * (1 - burnProgress)}`;
+          const tipSvg = updateTipPosition(burnProgress);
+          const tipScreen = svgToScreen(document.getElementById("fuse-svg"), tipSvg.x, tipSvg.y);
+
+          for (let i = 0; i < 4; i++) {
+            particles.push(createSpark(tipScreen.x, tipScreen.y));
+          }
+
+          requestAnimationFrame(burnStep);
+        }
+        requestAnimationFrame(burnStep);
+      }
+
+      function explodeIntoBouquet() {
+        const coreScreen = svgToScreen(document.getElementById("fuse-svg"), 500, 290);
+        triggerMegaExplosion(coreScreen.x, coreScreen.y);
+
+        fuseStage.style.opacity = "0";
+        fuseStage.style.visibility = "hidden";
+        lighter.style.opacity = "0";
+
+        setTimeout(() => {
+          bouquetRevealed = true;
+          bouquetStage.classList.add("revealed");
+        }, 180);
+      }
+
+      window.addEventListener("pointerdown", (e) => {
+        if (!bouquetRevealed) return;
+        for (let i = 0; i < 28; i++) {
+          particles.push(createHeartOrPetal(e.clientX, e.clientY, true));
+        }
+      });
+
+      centerHeart.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const rect = centerHeart.getBoundingClientRect();
+        triggerMegaExplosion(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      });
+    })();
+  </script>
+</body>
+</html>
